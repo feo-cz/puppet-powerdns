@@ -61,7 +61,13 @@ Puppet::Type.type(:powerdns_zone_private).provide(
   def content
     return '' unless resource[:manage_records]
 
-    c = pdnsutil(pdnsutil_options, 'list-zone', resource[:name])
+    # Suppress stderr to avoid PowerDNS backend log messages contaminating zone output
+    # See: https://github.com/PowerDNS/pdns/issues/XXXX
+    require 'open3'
+    stdout, _stderr, status = Open3.capture3(command(:pdnsutil), *pdnsutil_options, 'list-zone', resource[:name])
+    raise Puppet::ExecutionFailure, "pdnsutil list-zone failed: #{status.exitstatus}" unless status.success?
+
+    c = stdout
     records = c.split("\n")
     soanr = find_soa(records)
     if soanr == 'notfound'
